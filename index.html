@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Teleprompter Mirror</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #1a1a1a;
+            color: #fff;
+            min-height: 100vh;
+        }
+
+        .controls {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: #2a2a2a;
+            padding: 15px;
+            z-index: 100;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-items: center;
+            justify-content: center;
+            border-bottom: 2px solid #444;
+        }
+
+        .controls label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .controls input[type="range"] {
+            width: 120px;
+            cursor: pointer;
+        }
+
+        .controls input[type="number"] {
+            width: 60px;
+            padding: 5px;
+            border: 1px solid #555;
+            background: #333;
+            color: #fff;
+            border-radius: 4px;
+        }
+
+        .controls button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            transition: background 0.3s;
+        }
+
+        .btn-start {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-start:hover {
+            background: #218838;
+        }
+
+        .btn-stop {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-stop:hover {
+            background: #c82333;
+        }
+
+        .btn-reset {
+            background: #ffc107;
+            color: #000;
+        }
+
+        .btn-reset:hover {
+            background: #e0a800;
+        }
+
+        .btn-edit {
+            background: #17a2b8;
+            color: white;
+        }
+
+        .btn-edit:hover {
+            background: #138496;
+        }
+
+        .btn-fullscreen {
+            background: #6f42c1;
+            color: white;
+        }
+
+        .btn-fullscreen:hover {
+            background: #5a32a3;
+        }
+
+        .checkbox-label {
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .checkbox-label input {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+
+        .edit-mode {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 100px 20px 20px;
+            min-height: 100vh;
+        }
+
+        .edit-mode textarea {
+            width: 100%;
+            max-width: 800px;
+            height: 60vh;
+            padding: 20px;
+            font-size: 18px;
+            line-height: 1.6;
+            border: 2px solid #444;
+            border-radius: 8px;
+            background: #2a2a2a;
+            color: #fff;
+            resize: vertical;
+        }
+
+        .edit-mode textarea:focus {
+            outline: none;
+            border-color: #28a745;
+        }
+
+        .edit-mode h2 {
+            margin-bottom: 20px;
+            color: #ccc;
+        }
+
+        .teleprompter-mode {
+            display: none;
+            padding-top: 120px;
+            min-height: 100vh;
+        }
+
+        .teleprompter-container {
+            width: 100%;
+            overflow: hidden;
+        }
+
+        .teleprompter-text {
+            padding: 40px;
+            text-align: center;
+            line-height: 1.8;
+            transition: transform 0.1s linear;
+        }
+
+        .mirrored {
+            transform: scaleX(-1);
+        }
+
+        .speed-display {
+            font-weight: bold;
+            min-width: 40px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="controls">
+        <button class="btn-start" id="startBtn">▶ Start</button>
+        <button class="btn-stop" id="stopBtn">⏹ Stop</button>
+        <button class="btn-reset" id="resetBtn">↺ Reset</button>
+        <button class="btn-edit" id="editBtn">✎ Edit Text</button>
+        <button class="btn-fullscreen" id="fullscreenBtn">⛶ Fullscreen</button>
+        
+        <label>
+            Speed: 
+            <input type="range" id="speedSlider" min="1" max="100" value="30">
+            <span class="speed-display" id="speedDisplay">30</span>
+        </label>
+        
+        <label>
+            Font Size:
+            <input type="number" id="fontSizeInput" min="20" max="200" value="48"> px
+        </label>
+        
+        <label class="checkbox-label">
+            <input type="checkbox" id="mirrorCheckbox" checked>
+            Mirror
+        </label>
+    </div>
+
+    <div class="edit-mode" id="editMode">
+        <h2>Paste or type your script below:</h2>
+        <textarea id="scriptInput" placeholder="Paste your teleprompter text here...
+
+Tips:
+- Use larger font sizes for easier reading
+- Adjust speed to match your reading pace
+- Enable 'Mirror' mode when using with a teleprompter glass
+- Press Start when ready to begin scrolling
+- Use Fullscreen for distraction-free reading"></textarea>
+    </div>
+
+    <div class="teleprompter-mode" id="teleprompterMode">
+        <div class="teleprompter-container">
+            <div class="teleprompter-text mirrored" id="teleprompterText"></div>
+        </div>
+    </div>
+
+    <script>
+        // Elements
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const editBtn = document.getElementById('editBtn');
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
+        const speedSlider = document.getElementById('speedSlider');
+        const speedDisplay = document.getElementById('speedDisplay');
+        const fontSizeInput = document.getElementById('fontSizeInput');
+        const mirrorCheckbox = document.getElementById('mirrorCheckbox');
+        const scriptInput = document.getElementById('scriptInput');
+        const editMode = document.getElementById('editMode');
+        const teleprompterMode = document.getElementById('teleprompterMode');
+        const teleprompterText = document.getElementById('teleprompterText');
+
+        // State
+        let isScrolling = false;
+        let scrollPosition = 0;
+        let animationId = null;
+
+        // Update speed display
+        speedSlider.addEventListener('input', () => {
+            speedDisplay.textContent = speedSlider.value;
+        });
+
+        // Update font size
+        fontSizeInput.addEventListener('input', () => {
+            teleprompterText.style.fontSize = fontSizeInput.value + 'px';
+        });
+
+        // Toggle mirror mode
+        mirrorCheckbox.addEventListener('change', () => {
+            if (mirrorCheckbox.checked) {
+                teleprompterText.classList.add('mirrored');
+            } else {
+                teleprompterText.classList.remove('mirrored');
+            }
+        });
+
+        // Start scrolling
+        startBtn.addEventListener('click', () => {
+            if (scriptInput.value.trim() === '') {
+                alert('Please enter some text first!');
+                return;
+            }
+
+            // Switch to teleprompter mode
+            editMode.style.display = 'none';
+            teleprompterMode.style.display = 'block';
+            
+            // Set the text
+            teleprompterText.innerHTML = scriptInput.value.replace(/\n/g, '<br>');
+            teleprompterText.style.fontSize = fontSizeInput.value + 'px';
+            
+            // Start scrolling
+            isScrolling = true;
+            scroll();
+        });
+
+        // Scroll function
+        function scroll() {
+            if (!isScrolling) return;
+
+            const speed = speedSlider.value / 50; // Normalize speed
+            scrollPosition += speed;
+            
+            teleprompterText.style.transform = mirrorCheckbox.checked 
+                ? `scaleX(-1) translateY(-${scrollPosition}px)`
+                : `translateY(-${scrollPosition}px)`;
+
+            animationId = requestAnimationFrame(scroll);
+        }
+
+        // Stop scrolling
+        stopBtn.addEventListener('click', () => {
+            isScrolling = false;
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+            }
+        });
+
+        // Reset
+        resetBtn.addEventListener('click', () => {
+            isScrolling = false;
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+            }
+            scrollPosition = 0;
+            teleprompterText.style.transform = mirrorCheckbox.checked 
+                ? 'scaleX(-1) translateY(0)'
+                : 'translateY(0)';
+        });
+
+        // Edit mode
+        editBtn.addEventListener('click', () => {
+            isScrolling = false;
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+            }
+            editMode.style.display = 'flex';
+            teleprompterMode.style.display = 'none';
+        });
+
+        // Fullscreen
+        fullscreenBtn.addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen();
+            } else {
+                document.exitFullscreen();
+            }
+        });
+
+        // Keyboard controls
+        document.addEventListener('keydown', (e) => {
+            switch(e.code) {
+                case 'Space':
+                    e.preventDefault();
+                    if (isScrolling) {
+                        stopBtn.click();
+                    } else {
+                        startBtn.click();
+                    }
+                    break;
+                case 'ArrowUp':
+                    e.preventDefault();
+                    speedSlider.value = Math.min(100, parseInt(speedSlider.value) + 5);
+                    speedDisplay.textContent = speedSlider.value;
+                    break;
+                case 'ArrowDown':
+                    e.preventDefault();
+                    speedSlider.value = Math.max(1, parseInt(speedSlider.value) - 5);
+                    speedDisplay.textContent = speedSlider.value;
+                    break;
+                case 'KeyR':
+                    if (!e.ctrlKey) {
+                        resetBtn.click();
+                    }
+                    break;
+                case 'Escape':
+                    editBtn.click();
+                    break;
+            }
+        });
+    </script>
+</body>
+</html>
